@@ -1,6 +1,7 @@
 import heapq
 import time
 import os
+import tracemalloc
 from copy import deepcopy
 
 
@@ -73,6 +74,7 @@ def get_neighbors(state):
 
 
 def greedy_bfs(start, goal, with_barrier=False):
+    tracemalloc.start()
     start_time = time.time()
     goal_flat = flatten(goal)
     
@@ -90,7 +92,9 @@ def greedy_bfs(start, goal, with_barrier=False):
         current_flat = flatten(current)
         if current_flat == goal_flat:
             elapsed = time.time() - start_time
-            return reconstruct_path(came_from, current), iterations, elapsed
+            current_mem, peak_mem = tracemalloc.get_traced_memory()
+            tracemalloc.stop()
+            return reconstruct_path(came_from, current), iterations, elapsed, peak_mem / 1024  # → dalam KB
         
         explored.add(current_flat)
         
@@ -102,7 +106,9 @@ def greedy_bfs(start, goal, with_barrier=False):
                 heapq.heappush(frontier, (h, neighbor))
                 came_from[neighbor_flat] = current
 
-    return None, iterations, time.time() - start_time
+    current_mem, peak_mem = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    return None, iterations, time.time() - start_time, peak_mem / 1024
 
 def reconstruct_path(came_from, current):
     path = [current]
@@ -181,9 +187,9 @@ results = []  # simpan hasil akhir untuk rekap
 
 for name, (start, goal, barrier) in levels.items():
     print(f"▶ Menjalankan {name} ...")
-    path, nodes, elapsed = greedy_bfs(start, goal, with_barrier=barrier)
+    path, nodes, elapsed, mem_used = greedy_bfs(start, goal, with_barrier=barrier)
     if path:
-        results.append((name, len(path)-1, nodes, elapsed))
+        results.append((name, len(path)-1 if path else None, nodes, elapsed, mem_used))
         animate_solution(path, name)
     else:
         results.append((name, None, nodes, elapsed))
@@ -194,9 +200,9 @@ for name, (start, goal, barrier) in levels.items():
 
 os.system('cls')
 print("===== REKAP HASIL SOLVING GREEDY BEST-FIRST SEARCH =====\n")
-print(f"{'Level':30} | {'Langkah':8} | {'Node':10} | {'Waktu (detik)':>15}")
-print("-"*70)
-for name, steps, nodes, elapsed in results:
+print(f"{'Level':30} | {'Langkah':8} | {'Node':10} | {'Waktu (detik)':>15} | {'Memory (KB)':>12}")
+print("-"*85)
+for name, steps, nodes, elapsed, mem_used in results:
     langkah = str(steps) if steps is not None else "-"
-    print(f"{name:30} | {langkah:8} | {nodes:10} | {elapsed:15.4f}")
+    print(f"{name:30} | {langkah:8} | {nodes:10} | {elapsed:15.4f} | {mem_used:12.2f}")
 print("\n✅ Semua level telah selesai.")
